@@ -51,11 +51,11 @@ def main():
             "LICENSE",
             "NOTICE",
             "SECURITY.md",
-            "development-plans/LICENSING.md",
+            "docs/LICENSING.md",
             "scripts/validate_repository.py",
             ".github/dependabot.yml",
-            "development-plans/AZURE_ENVIRONMENT.md",
-            "development-plans/FREE_SECURITY_HARDENING.md",
+            "docs/AZURE_ENVIRONMENT.md",
+            "docs/FREE_SECURITY_HARDENING.md",
             "tests/test_azure.py",
         ):
             assert any(name.endswith("/" + suffix) for name in names)

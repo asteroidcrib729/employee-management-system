@@ -87,7 +87,7 @@ def main():
     for tool in json.loads((ROOT / ".github/ci-tools.json").read_text()).values():
         for system in ("linux", "win32"):
             assert re.fullmatch("[0-9a-f]{64}", tool[system]["sha256"])
-    legacy = ROOT / "development-plans/legacy"
+    legacy = ROOT / "docs/legacy"
     hashes = json.loads((legacy / "original-hashes.json").read_text())
     with zipfile.ZipFile(legacy / "original-source.zip") as archive:
         for name, expected in hashes.items():

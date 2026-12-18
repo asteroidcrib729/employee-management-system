@@ -4,7 +4,7 @@ Local snapshot: **2026-11-01**, Asia/Karachi.
 
 ## Layout, interpreter and dependencies
 
-- Documentation is under `development-plans/`; application code is under `src/ems/`.
+- Documentation is under `docs/`; application code is under `src/ems/`.
 - Python is pinned to **3.14.7** in `.python-version`, `requires-python` and the uv-based CI jobs.
 - Apache-2.0 is declared in package metadata; the canonical LICENSE and project NOTICE are included byte-for-byte in wheel/source artifacts. See [licensing](LICENSING.md).
 - Latest compatible stable direct releases were checked through PyPI: SQLAlchemy **2.1.6**, pyodbc **5.3.0**, Ruff **0.17.3**, and setuptools **84.2.1**. The refreshed lock includes typing-extensions **4.16.0**.

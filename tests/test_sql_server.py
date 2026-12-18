@@ -156,7 +156,7 @@ class SqlServerTests(unittest.TestCase):
         db = self.database()
         archive = (
             Path(__file__).resolve().parents[1]
-            / "development-plans"
+            / "docs"
             / "legacy"
             / "original-source.zip"
         )

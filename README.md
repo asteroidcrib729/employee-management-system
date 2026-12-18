@@ -10,7 +10,7 @@
 
 A Python and SQL Server / Azure SQL console application for employee administration, built with SQLAlchemy ORM, strict input validation, role-based access control, versioned SQL migrations, and automated CI/security pipelines.
 
-Preserved original coursework reports, diagrams, archive, and source live under [development-plans/legacy](development-plans/legacy/README.md). Current architecture details live in [design.md](development-plans/design.md).
+Preserved original coursework reports, diagrams, archive, and source live under [docs/legacy](docs/legacy/README.md). Current architecture details live in [design.md](docs/design.md).
 
 > **Scope note:** This is a trusted-operator console administration tool. It does **not** implement payroll processing, attendance tracking, payroll history, employee self-service, dashboards, or analytics.
 
@@ -153,7 +153,7 @@ flowchart LR
     Vwr --> UC5
 ```
 
-> Historical coursework diagrams (DFD, ERD, UCD) and reports remain archived unchanged under [development-plans/legacy](development-plans/legacy/README.md).
+> Historical coursework diagrams (DFD, ERD, UCD) and reports remain archived unchanged under [docs/legacy](docs/legacy/README.md).
 
 ## Sample CLI Session Preview
 
@@ -253,8 +253,8 @@ uv run ems --env-file .env.preview.admin --seed-demo   # optional: inserts missi
 ```
 
 For full free-tier Azure SQL provisioning, firewall rules, contained users, cost-budget controls, and live workstation environment notes, see:
-- [Azure SQL Setup Guide (production & preview)](development-plans/AZURE_SQL_SETUP_GUIDE.md)
-- [Current Azure Environment Notes](development-plans/AZURE_ENVIRONMENT.md)
+- [Azure SQL Setup Guide (production & preview)](docs/AZURE_SQL_SETUP_GUIDE.md)
+- [Current Azure Environment Notes](docs/AZURE_ENVIRONMENT.md)
 
 ## Existing coursework database
 
@@ -265,7 +265,7 @@ uv run ems --env-file .env.migration.admin --migrate
 uv run ems --env-file .env.migration.admin --create-admin
 ```
 
-Existing records, reviews, usernames, and password hashes are preserved; legacy accounts become `viewer`. Phones become `VARCHAR(16)` and money becomes `DECIMAL(12,2)`. See [design.md](development-plans/design.md) for schema details.
+Existing records, reviews, usernames, and password hashes are preserved; legacy accounts become `viewer`. Phones become `VARCHAR(16)` and money becomes `DECIMAL(12,2)`. See [design.md](docs/design.md) for schema details.
 
 ## Verification & CI
 
@@ -279,10 +279,10 @@ uv run python scripts/validate_repository.py
 ```
 
 Unit tests run against isolated SQLite fixtures (`NullPool` + real SQLAlchemy sessions) with an 85% branch-coverage gate; hosted CI also runs both SQL Server integration contracts against disposable Windows LocalDB. Opt-in cloud acceptance tests and live security checks are documented in:
-- [CI and Testing Guide](development-plans/CI_AND_TESTING.md)
-- [Verification Record](development-plans/verification.md)
-- [Database Security Verification](development-plans/DATABASE_SECURITY_VERIFICATION.md)
-- [Free-Only Security Hardening](development-plans/FREE_SECURITY_HARDENING.md)
+- [CI and Testing Guide](docs/CI_AND_TESTING.md)
+- [Verification Record](docs/verification.md)
+- [Database Security Verification](docs/DATABASE_SECURITY_VERIFICATION.md)
+- [Free-Only Security Hardening](docs/FREE_SECURITY_HARDENING.md)
 - [Security Policy](SECURITY.md)
 
 Runtime dependencies: `SQLAlchemy 2.1.10`, `pyodbc 5.5.0`. Development checks: `Ruff 0.17.8`, `coverage 7.18.0`, `pip-audit 2.10.1`, `PyYAML 6.0.5`, `setuptools 84.2.1` (exact hashes in `uv.lock`).
@@ -295,10 +295,10 @@ src/ems/sql/                Preflight, schema, legacy migration, seed, and chang
 scripts/                    Repository/package validation, secret scanning, and Azure operator tools
 tests/                      Unit, ORM, console, security review, and opt-in SQL Server/Azure tests
 .github/workflows/          CI, Security, Dependency Security, Secret Scanning, CodeQL, Code Scanning, Security Review
-development-plans/          Design notes, Azure SQL guides, verification, and security records
-development-plans/legacy/   Preserved coursework artifacts and SHA-256 digests
+docs/          Design notes, Azure SQL guides, verification, and security records
+docs/legacy/   Preserved coursework artifacts and SHA-256 digests
 ```
 
 ## License
 
-Released under the [Apache License 2.0](LICENSE) with attribution in [NOTICE](NOTICE). See [licensing and attribution](development-plans/LICENSING.md) for details.
+Released under the [Apache License 2.0](LICENSE) with attribution in [NOTICE](NOTICE). See [licensing and attribution](docs/LICENSING.md) for details.

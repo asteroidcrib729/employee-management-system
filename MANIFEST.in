@@ -5,8 +5,8 @@ recursive-include .github *.yml *.json
 recursive-include scripts *.py
 recursive-include src/ems *.py *.sql
 recursive-include tests *.py
-recursive-include development-plans *.md
-include development-plans/legacy/original-hashes.json development-plans/legacy/original-source.zip
+recursive-include docs *.md
+include docs/legacy/original-hashes.json docs/legacy/original-source.zip
 prune .uv-cache
 prune .local
 prune .venv
