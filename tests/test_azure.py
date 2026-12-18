@@ -12,9 +12,11 @@ import unittest
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
-from sqlalchemy import select
+from sqlalchemy import Table, select
+from sqlalchemy.engine import Connection, RootTransaction
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 
@@ -39,15 +41,37 @@ def fingerprint(database):
     digest = hashlib.sha256()
     with database.engine.connect() as connection:
         for model in MODELS:
+            table = cast(Table, model.__table__)
             rows = connection.execute(
-                select(model.__table__).order_by(*model.__table__.primary_key.columns)
+                select(table).order_by(*table.primary_key.columns)
             ).all()
             digest.update(model.__tablename__.encode())
             digest.update(json.dumps([list(row) for row in rows], default=str).encode())
     return digest.hexdigest()
 
 
-class AzureAcceptance:
+_AcceptanceBase = unittest.TestCase if TYPE_CHECKING else object
+
+
+class AzureAcceptance(_AcceptanceBase):
+    environment: str
+    expected_database: str
+    expected_user: str
+    remote: Database
+    username: str
+    password: str
+    initial_fingerprint: str
+    connection: Connection
+    transaction: RootTransaction
+    db: Database
+    service: Service
+    dept: str
+    post: str
+    emp: str
+    rev: str
+    viewer: str
+    values: list[str]
+
     @classmethod
     def setUpClass(cls):
         # Fail before any write if configuration targets another database or user.
@@ -131,6 +155,7 @@ class AzureAcceptance:
     def test_employee_crud_compensation_report_and_review_removal(self):
         with self.db.session() as session:
             row = session.get(Employee, self.emp)
+            assert row is not None
             self.assertEqual(row.phone, "03001234567")
             self.assertEqual(row.salary, Decimal("50000.50"))
             self.assertEqual(row.annual, Decimal("601509.00"))
@@ -141,7 +166,9 @@ class AzureAcceptance:
         self.values[1] = "Robert'); DROP TABLE Employees;--"
         self.assertTrue(self.service.save_employee(*self.values, update=True))
         with self.db.session() as session:
-            self.assertEqual(session.get(Employee, self.emp).first, self.values[1])
+            row = session.get(Employee, self.emp)
+            assert row is not None
+            self.assertEqual(row.first, self.values[1])
         self.assertTrue(self.service.remove_employee(self.emp))
         self.assertFalse(self.service.remove_employee(self.emp))
         self.assertFalse(self.service.save_employee(*self.values, update=True))
@@ -181,11 +208,15 @@ class AzureAcceptance:
     def test_database_department_assignment_constraint_rolls_back(self):
         # Position and employee departments must agree, even with direct ORM access.
         with self.assertRaises(IntegrityError), self.db.session() as session:
-            session.get(Employee, self.emp).department_id = "DEPT000000"
+            row = session.get(Employee, self.emp)
+            assert row is not None
+            row.department_id = "DEPT000000"
 
     def test_database_salary_constraint_rolls_back(self):
         with self.assertRaises(IntegrityError), self.db.session() as session:
-            session.get(Employee, self.emp).bonus = Decimal("-1")
+            row = session.get(Employee, self.emp)
+            assert row is not None
+            row.bonus = Decimal("-1")
 
     def test_database_review_constraint_rolls_back(self):
         with self.assertRaises(IntegrityError), self.db.session() as session:
@@ -201,11 +232,15 @@ class AzureAcceptance:
 
     def test_interrupted_transaction_recovers_and_validation_rejects_input(self):
         with self.assertRaises(KeyboardInterrupt), self.db.session() as session:
-            session.get(Employee, self.emp).first = "Uncommitted"
+            row = session.get(Employee, self.emp)
+            assert row is not None
+            row.first = "Uncommitted"
             session.flush()
             raise KeyboardInterrupt
         with self.db.session() as session:
-            self.assertEqual(session.get(Employee, self.emp).first, "Acceptance")
+            row = session.get(Employee, self.emp)
+            assert row is not None
+            self.assertEqual(row.first, "Acceptance")
         for index, invalid in [
             (0, "EMP1"),
             (3, "invalid"),

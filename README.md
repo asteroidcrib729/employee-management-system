@@ -253,6 +253,7 @@ uv run ems --env-file .env.preview.admin --seed-demo   # optional: inserts missi
 ```
 
 For full free-tier Azure SQL provisioning, firewall rules, contained users, cost-budget controls, and live workstation environment notes, see:
+
 - [Azure SQL Setup Guide (production & preview)](docs/AZURE_SQL_SETUP_GUIDE.md)
 - [Current Azure Environment Notes](docs/AZURE_ENVIRONMENT.md)
 
@@ -279,6 +280,7 @@ uv run python scripts/validate_repository.py
 ```
 
 Unit tests run against isolated SQLite fixtures (`NullPool` + real SQLAlchemy sessions) with an 85% branch-coverage gate; hosted CI also runs both SQL Server integration contracts against disposable Windows LocalDB. Opt-in cloud acceptance tests and live security checks are documented in:
+
 - [CI and Testing Guide](docs/CI_AND_TESTING.md)
 - [Verification Record](docs/verification.md)
 - [Database Security Verification](docs/DATABASE_SECURITY_VERIFICATION.md)

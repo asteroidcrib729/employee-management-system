@@ -56,7 +56,7 @@ def run(service, db_errors=()):
                 if choice != "1":
                     print("Invalid choice. Enter 0 or 1.")
                     continue
-                if service.login(input("Username: "), password()):
+                if service.login(input("Username: "), password()) and service.user:
                     failures = 0
                     print(
                         f"Logged in as {service.user.username} ({service.user.role})."

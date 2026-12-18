@@ -60,6 +60,7 @@ class ORMTests(unittest.TestCase):
         self.assertTrue(self.service.save_employee(*values))
         with self.db.session() as session:
             record = session.get(Employee, "EMP000001")
+            assert record is not None
             self.assertEqual(record.phone, "03001234567")
             self.assertEqual(record.salary, Decimal("50000.50"))
             self.assertEqual(record.annual, Decimal("601509.00"))
@@ -74,7 +75,9 @@ class ORMTests(unittest.TestCase):
         values[1] = "Robert'); DROP TABLE Employees;--"
         self.service.save_employee(*values)
         with self.db.session() as session:
-            self.assertEqual(session.get(Employee, "EMP000001").first, values[1])
+            record = session.get(Employee, "EMP000001")
+            assert record is not None
+            self.assertEqual(record.first, values[1])
         self.assertEqual(len(self.service.list_records("employees")[1]), 1)
 
     def test_duplicate_and_department_mismatch_roll_back(self):
@@ -87,9 +90,9 @@ class ORMTests(unittest.TestCase):
         with self.assertRaises(IntegrityError):
             self.service.save_employee(*values, update=True)
         with self.db.session() as session:
-            self.assertEqual(
-                session.get(Employee, "EMP000001").department_id, "DEPT000001"
-            )
+            record = session.get(Employee, "EMP000001")
+            assert record is not None
+            self.assertEqual(record.department_id, "DEPT000001")
 
     def test_employee_and_review_deletion_are_atomic(self):
         self.service.save_employee(*EMPLOYEE)
@@ -168,17 +171,16 @@ class ORMTests(unittest.TestCase):
         self.assertTrue(self.service.login("operator", "secure password 123"))
         self.service.create_user("reader", "reader password 123")
         self.assertTrue(self.service.login("reader", "reader password 123"))
+        assert self.service.user is not None
         self.assertEqual(self.service.user.role, "viewer")
         old = hashlib.sha256(b"oldpass123").hexdigest()
         with self.db.session() as session:
             session.add(Account(username="legacy", password=old, role="viewer"))
         self.assertTrue(self.service.login("legacy", "oldpass123"))
         with self.db.session() as session:
-            self.assertTrue(
-                session.get(Account, "legacy").password.startswith(
-                    "pbkdf2_sha256$600000$"
-                )
-            )
+            account = session.get(Account, "legacy")
+            assert account is not None
+            self.assertTrue(account.password.startswith("pbkdf2_sha256$600000$"))
         self.assertFalse(self.service.login("unknown", "wrong"))
         self.assertIsNone(self.service.user)
 
@@ -198,7 +200,9 @@ class ORMTests(unittest.TestCase):
             event.remove(self.db.sessions.class_, "before_commit", fail_commit)
         self.assertIsNone(self.service.user)
         with self.db.session() as session:
-            self.assertEqual(session.get(Account, "legacy").password, old)
+            account = session.get(Account, "legacy")
+            assert account is not None
+            self.assertEqual(account.password, old)
 
     def test_invalid_salary_range_never_opens_a_session(self):
         with (

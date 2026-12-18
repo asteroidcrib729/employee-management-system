@@ -50,7 +50,9 @@ def verify(azure, environment):
                     )
                 for role in ("admin", "viewer"):
                     with db.session() as session:
-                        session.get(Account, username).role = role
+                        account = session.get(Account, username)
+                        assert account is not None
+                        account.role = role
                 roles = (
                     connection.exec_driver_sql(
                         "SELECT SubjectRole FROM dbo.EMS_ChangeJournal WHERE ObjectName='Sign_Up' AND EntityId=? ORDER BY EventId",

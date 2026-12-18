@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from functools import wraps
+from typing import Any
 
 from sqlalchemy import and_, delete, select
 
@@ -185,7 +186,7 @@ class Service:
     def list_records(self, kind):
         if self.user is None:
             raise PermissionError("Log in first.")
-        columns = {
+        columns: dict[str, list[Any]] = {
             "departments": [
                 Department.department_id,
                 Department.name,

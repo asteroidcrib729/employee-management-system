@@ -4,7 +4,7 @@ import importlib
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pyodbc
 
@@ -64,7 +64,7 @@ class AzureOperatorSafetyTests(unittest.TestCase):
         self.assertTrue(case.created[0]["deleted"])
         case.save_record.assert_called_once()
         self.assertIn(
-            unittest.mock.call("delete", "--name", name, "--yes"),
+            call("delete", "--name", name, "--yes"),
             case.azure.db.call_args_list,
         )
 

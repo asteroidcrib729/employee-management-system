@@ -49,3 +49,12 @@ data_file = ".venv/.coverage"
 [tool.coverage.report]
 fail_under = 85
 show_missing = true
+
+[tool.pyrefly]
+project-includes = ["src", "scripts", "tests"]
+search-path = ["src", "scripts", "tests"]
+python-interpreter-path = ".venv/Scripts/python.exe"
+preset = "default"
+
+[tool.pyrefly.errors]
+untyped-import = "ignore"

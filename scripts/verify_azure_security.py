@@ -8,10 +8,11 @@ import secrets
 import socket
 import time
 from datetime import datetime, timezone
+from typing import Any, cast
 
 import pyodbc
 from azure_sql import ROOT, AzureSql
-from sqlalchemy import select
+from sqlalchemy import Table, select
 from sqlalchemy.exc import DBAPIError
 
 from ems.db import Database, load_environment
@@ -31,8 +32,9 @@ def fingerprint(db):
     digest = hashlib.sha256()
     with db.engine.connect() as connection:
         for model in MODELS:
+            table = cast(Table, model.__table__)
             rows = connection.execute(
-                select(model.__table__).order_by(*model.__table__.primary_key.columns)
+                select(table).order_by(*table.primary_key.columns)
             ).all()
             digest.update(json.dumps([list(row) for row in rows], default=str).encode())
     return digest.hexdigest()
@@ -117,7 +119,7 @@ def certificate_hostname_probe(config, server):
 
 def main():
     azure = AzureSql()
-    report = {
+    report: dict[str, Any] = {
         "verified_utc": datetime.now(timezone.utc).isoformat(),
         "findings": [],
         "core_control_failures": [],

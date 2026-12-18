@@ -34,7 +34,10 @@ def install(name):
             member = source.getmember(binary)
             if not member.isfile():
                 raise SystemExit("Release binary is not a regular file")
-            content = source.extractfile(member).read()
+            extracted = source.extractfile(member)
+            if extracted is None:
+                raise SystemExit("Release binary could not be extracted")
+            content = extracted.read()
     destination = ROOT / ".local/ci-tools" / binary
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".download")

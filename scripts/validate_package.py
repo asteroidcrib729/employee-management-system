@@ -37,7 +37,7 @@ def main():
             ">=3.14.7",
         ]
         assert metadata["License-Expression"] == "Apache-2.0"
-        assert set(metadata.get_all("License-File")) == {"LICENSE", "NOTICE"}
+        assert set(metadata.get_all("License-File") or ()) == {"LICENSE", "NOTICE"}
         for name in ("LICENSE", "NOTICE"):
             packaged = next(
                 item for item in names if item.endswith(".dist-info/licenses/" + name)

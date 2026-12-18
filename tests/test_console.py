@@ -84,7 +84,9 @@ class ConsoleJourneyTests(unittest.TestCase):
         with self.db.session() as session:
             self.assertIsNotNone(session.get(Employee, "EMP000001"))
             self.assertIsNotNone(session.get(PerformanceReview, "REV000001"))
-            self.assertEqual(session.get(Account, "reader").role, "viewer")
+            account = session.get(Account, "reader")
+            assert account is not None
+            self.assertEqual(account.role, "viewer")
 
     def test_empty_lists_invalid_input_and_delete_confirmation(self):
         svc = Service(self.db)

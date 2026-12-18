@@ -6,6 +6,7 @@ import struct
 import subprocess
 import time
 from pathlib import Path
+from typing import Any
 
 import pyodbc
 from sqlalchemy import create_engine
@@ -38,7 +39,7 @@ class AzureSql:
         self.token = None
         pyodbc.pooling = False
 
-    def run(self, *args):
+    def run(self, *args) -> Any:
         result = subprocess.run(
             [self.cli, *args, "--only-show-errors", "--output", "json"],
             capture_output=True,

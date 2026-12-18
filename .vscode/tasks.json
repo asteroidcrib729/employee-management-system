@@ -1,0 +1,42 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "EMS: sync environment",
+            "type": "process",
+            "command": "uv",
+            "args": ["--cache-dir", ".venv/.uv-cache", "sync", "--locked"],
+            "problemMatcher": []
+        },
+        {
+            "label": "EMS: tests",
+            "type": "process",
+            "command": "uv",
+            "args": ["--cache-dir", ".venv/.uv-cache", "run", "--locked", "python", "-m", "unittest", "discover", "-s", "tests", "-v"],
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "EMS: lint & format check",
+            "type": "process",
+            "command": "uv",
+            "args": ["--cache-dir", ".venv/.uv-cache", "run", "--locked", "ruff", "check", "."],
+            "problemMatcher": []
+        },
+        {
+            "label": "EMS: validate repository",
+            "type": "process",
+            "command": "uv",
+            "args": ["--cache-dir", ".venv/.uv-cache", "run", "--locked", "python", "scripts/validate_repository.py"],
+            "problemMatcher": []
+        },
+        {
+            "label": "EMS: build wheel & sdist",
+            "type": "process",
+            "command": "uv",
+            "args": ["--cache-dir", ".venv/.uv-cache", "build", "--out-dir", ".venv/dist"],
+            "group": "build",
+            "problemMatcher": []
+        }
+    ]
+}
