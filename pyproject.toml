@@ -9,8 +9,8 @@ description = "A Python console application for SQL Server employee administrati
 authors = [{name = "Faraz Hussain"}]
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-requires-python = "==3.14.7"
-dependencies = ["pyodbc==5.3.0", "SQLAlchemy==2.1.6"]
+requires-python = ">=3.14.7,<3.15"
+dependencies = ["pyodbc==5.5.0", "SQLAlchemy==2.1.10"]
 
 [project.urls]
 Repository = "https://github.com/asteroidcrib729/employee-management-system"
@@ -18,10 +18,10 @@ Issues = "https://github.com/asteroidcrib729/employee-management-system/issues"
 
 [dependency-groups]
 dev = [
-    "coverage==7.17.0",
+    "coverage==7.18.0",
     "pip-audit==2.10.1",
-    "pyyaml==6.0.3",
-    "ruff==0.17.3",
+    "pyyaml==6.0.5",
+    "ruff==0.17.8",
 ]
 
 [project.scripts]

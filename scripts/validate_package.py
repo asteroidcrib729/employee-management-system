@@ -32,7 +32,7 @@ def main():
             assert f"ems/sql/{script}.sql" in names
         info = next(name for name in names if name.endswith(".dist-info/METADATA"))
         metadata = email.message_from_bytes(archive.read(info))
-        assert metadata["Requires-Python"] == "==3.14.7"
+        assert metadata["Requires-Python"] == ">=3.14.7,<3.15"
         assert metadata["License-Expression"] == "Apache-2.0"
         assert set(metadata.get_all("License-File")) == {"LICENSE", "NOTICE"}
         for name in ("LICENSE", "NOTICE"):
@@ -47,6 +47,7 @@ def main():
         for suffix in (
             "LICENSE",
             "NOTICE",
+            "SECURITY.md",
             "development-plans/LICENSING.md",
             "scripts/validate_repository.py",
             ".github/dependabot.yml",

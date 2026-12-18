@@ -1,0 +1,39 @@
+name: Security Review
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '5 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  security-review:
+    name: Security posture and triage tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Run repository security validation
+        run: uv run --locked python scripts/validate_repository.py
+      - name: Run security review and operator safety unit tests
+        run: |
+          uv run --locked python -m unittest tests/test_security_review.py tests/test_azure_tools.py -v
+      - name: Validate workflow definitions with actionlint
+        run: |
+          uv run --locked python scripts/install_ci_tool.py actionlint
+          .local/ci-tools/actionlint
+      - name: Check packaged source excludes private files
+        run: |
+          uv build
+          uv run --locked python scripts/validate_package.py

@@ -2,104 +2,272 @@
 
 [![Quality and tests](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/ci.yml)
 [![Security](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/security.yml)
+[![Dependency Security](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/dependency-security.yml/badge.svg?branch=main)](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/dependency-security.yml)
+[![Secret Scanning](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/secret-scanning.yml/badge.svg?branch=main)](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/secret-scanning.yml)
+[![CodeQL](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/codeql.yml)
+[![Code Scanning](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/code-scanning.yml/badge.svg?branch=main)](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/code-scanning.yml)
+[![Security Review](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/security-review.yml/badge.svg?branch=main)](https://github.com/asteroidcrib729/employee-management-system/actions/workflows/security-review.yml)
 
-I built this project as a Python and SQL Server database coursework application. This version keeps the console interface and original employee-management scope while adding validated input, controlled account creation, transaction handling, migration support, and regression tests.
+A Python and SQL Server / Azure SQL console application for employee administration, built with SQLAlchemy ORM, strict input validation, role-based access control, versioned SQL migrations, and automated CI/security pipelines.
 
-I preserve the original reports, diagrams, archive, and source under [development-plans/legacy](development-plans/legacy/README.md). Those documents describe the coursework version. The current implementation is documented here and in [the design notes](development-plans/design.md).
+Preserved original coursework reports, diagrams, archive, and source live under [development-plans/legacy](development-plans/legacy/README.md). Current architecture details live in [design.md](development-plans/design.md).
 
-For two free Azure SQL databases, follow [the detailed production and preview setup guide](development-plans/AZURE_SQL_SETUP_GUIDE.md). Azure's free limits and availability restrictions are explained there.
+> **Scope note:** This is a trusted-operator console administration tool. It does **not** implement payroll processing, attendance tracking, payroll history, employee self-service, dashboards, or analytics.
 
-The configured workstation environment, live Azure checks and commands for starting production or preview are recorded in [the current Azure environment notes](development-plans/AZURE_ENVIRONMENT.md). Credentials stay in ignored local files.
+## Architecture & Diagrams
 
-## What it does
+### Entity-Relationship Diagram (ERD)
 
-- Administrators add/list departments and positions, manage employee records, add/list performance reviews, view a combined report, and create administrator or viewer accounts.
-- Viewers can list departments and position descriptions. They cannot access employee details, salaries, reviews, salary ranges, or management operations.
-- There is no public signup. A trusted database operator provisions the first administrator; subsequent accounts require an administrator.
-- Passwords are hidden while typing and stored with a random salt using PBKDF2-HMAC-SHA256 at 600,000 iterations. Verified legacy SHA-256 hashes are upgraded on login.
-- Dates, IDs, lengths, decimal amounts, phone numbers, salary ranges, and ratings are validated. SQL constraints also enforce valid assignments and compensation values.
-- Application reads and writes use SQLAlchemy ORM models, bound parameters and short sessions. A failed operation rolls back its transaction. Missing employees produce a not-found result. Connections are released after each operation.
+The active version-1 schema (`src/ems/sql/001_schema.sql` and `src/ems/models.py`) enforces a composite foreign key from `Employees(PositionID, DepartmentID)` to `Positions(PositionID, DepartmentID)` so an employee cannot be assigned to a position outside their department. The optional hardening extension (`src/ems/sql/004_change_journal.sql`) adds `EMS_ChangeJournal` and `EMS_SecurityFeatures` with runtime `DENY` protections.
 
-This is a console administration application. It does not implement payroll processing, payroll history, employee self-service, dashboards, or analytics.
+```mermaid
+erDiagram
+    Departments ||--o{ Positions : contains
+    Departments ||--o{ Employees : employs
+    Positions ||--o{ Employees : assigns
+    Employees ||--o{ PerformanceReview : receives
 
-## Requirements
+    Departments {
+        varchar DepartmentID PK "VARCHAR(10), DEPT000001"
+        varchar DepartmentName "VARCHAR(100)"
+        varchar DepartmentLocation "VARCHAR(100)"
+        date CreationDate
+    }
+    Positions {
+        varchar PositionID PK "VARCHAR(10), POST000001"
+        varchar PositionTitle "VARCHAR(100)"
+        varchar DepartmentID FK "VARCHAR(10), unique with PositionID"
+        decimal MinSalary "DECIMAL(12,2)"
+        decimal MaxSalary "DECIMAL(12,2)"
+        varchar JobDescription "VARCHAR(100), nullable"
+    }
+    Employees {
+        varchar EmployeeID PK "VARCHAR(9), EMP000001"
+        varchar FirstName "VARCHAR(50)"
+        varchar LastName "VARCHAR(50)"
+        varchar Email "VARCHAR(100), nullable"
+        varchar PhoneNumber "VARCHAR(16), nullable"
+        date HireDate
+        decimal BaseSalary "DECIMAL(12,2), monthly recurring"
+        decimal Bonus "DECIMAL(12,2), monthly recurring"
+        decimal AnnualCompensation "computed (BaseSalary+Bonus)*12"
+        date PayDate
+        varchar DepartmentID FK "VARCHAR(10)"
+        varchar PositionID FK "VARCHAR(10)"
+    }
+    PerformanceReview {
+        varchar ReviewID PK "VARCHAR(9), REV000001"
+        varchar EmployeeID FK "VARCHAR(9)"
+        date ReviewDate
+        varchar Comments "VARCHAR(255), nullable"
+        int Rating "0 to 9"
+    }
+    Sign_Up {
+        varchar Username PK "VARCHAR(20)"
+        varchar Password "VARCHAR(255), PBKDF2-HMAC-SHA256"
+        varchar Role "admin or viewer"
+    }
+    EMS_SchemaVersion {
+        int Version PK "1"
+    }
+    EMS_ChangeJournal {
+        bigint EventId PK "optional extension"
+        datetime2 OccurredUtc
+        uniqueidentifier StatementId
+        nvarchar DatabaseActor "NVARCHAR(128)"
+        varchar ObjectName "VARCHAR(128)"
+        varchar Operation "VARCHAR(40)"
+        nvarchar EntityId "NVARCHAR(128), nullable"
+        varchar SubjectRole "VARCHAR(10), nullable"
+    }
+    EMS_SecurityFeatures {
+        varchar Feature PK "VARCHAR(40), optional extension"
+        int Version
+        datetime2 InstalledUtc
+    }
+```
 
-- Exactly Python 3.14.7, pinned in `.python-version`, package metadata and CI, and [uv](https://docs.astral.sh/uv/).
-- An accessible SQL Server 2016 SP1 or newer database, or Azure SQL Database.
-- [Microsoft ODBC Driver 18 for SQL Server](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server).
-- SQL Server Management Studio or another trusted SQL administration tool for database creation, backups, and migration review.
+### Data Flow Diagram (DFD)
 
-## Install and configure
+```mermaid
+flowchart LR
+    Operator["Database Operator"]
+    Admin["Administrator"]
+    Viewer["Viewer"]
 
-Run from the repository root in PowerShell:
+    CLI["Console UI (src/ems/cli.py)"]
+    Auth["Validation & Security (validation.py, security.py)"]
+    Service["RBAC Service Layer (service.py)"]
+    ORM["SQLAlchemy ORM (models.py, NullPool)"]
+    SQLScripts["Allowlisted Admin SQL (src/ems/sql/*.sql)"]
+    DB[("SQL Server / Azure SQL (dbo schema + constraints)")]
+    Triggers["DML & DDL Triggers (004_change_journal.sql)"]
+    Journal[("EMS_ChangeJournal (owner-only metadata)")]
+
+    Operator -->|"--init-db / --migrate / --seed-demo / --create-admin"| CLI
+    Admin -->|"CRUD, reports, account creation"| CLI
+    Viewer -->|"List departments & position descriptions"| CLI
+
+    CLI -->|"Hidden password & prompts"| Auth
+    Auth -->|"Validated inputs & PBKDF2 verify"| Service
+    Service -->|"Authorized ORM queries & locks"| ORM
+    CLI -->|"Operator DDL commands"| SQLScripts
+    ORM -->|"TLS + bound params (short sessions)"| DB
+    SQLScripts -->|"Transactional XACT_ABORT"| DB
+    DB -->|"AFTER INSERT/UPDATE/DELETE & DDL"| Triggers
+    Triggers -->|"No secrets or SQL text"| Journal
+```
+
+### Use Case Diagram
+
+```mermaid
+flowchart LR
+    subgraph Actors
+        Op(["Database Operator"])
+        Adm(["Administrator"])
+        Vwr(["Viewer"])
+    end
+
+    subgraph System["Employee Management System"]
+        UC1(("Initialize / Migrate Schema"))
+        UC2(("Seed Fictional Demo Data"))
+        UC3(("Bootstrap First Admin"))
+        UC4(("Log In / Out"))
+        UC5(("List Departments & Positions"))
+        UC6(("Manage Departments & Positions"))
+        UC7(("CRUD Employees & Reviews"))
+        UC8(("View Combined Employee Report"))
+        UC9(("Create Admin / Viewer Accounts"))
+    end
+
+    Op --> UC1
+    Op --> UC2
+    Op --> UC3
+    Adm --> UC4
+    Adm --> UC5
+    Adm --> UC6
+    Adm --> UC7
+    Adm --> UC8
+    Adm --> UC9
+    Vwr --> UC4
+    Vwr --> UC5
+```
+
+> Historical coursework diagrams (DFD, ERD, UCD) and reports remain archived unchanged under [development-plans/legacy](development-plans/legacy/README.md).
+
+## Sample CLI Session Preview
+
+Formatted output generated from the actual prompts in `src/ems/cli.py`, queries in `src/ems/service.py`, and fictional sample records in `src/ems/sql/003_seed_demo.sql`:
+
+```text
+$ uv run ems
+
+Employee Management System
+0. Exit
+1. Log in
+Choice: 1
+Username: admin
+Password:
+Logged in as admin (admin).
+
+0. Exit
+1. Log out
+2. List departments
+3. List positions
+4. Add department
+5. Add position
+6. Add employee
+7. List employees
+8. Update employee
+9. Remove employee
+10. Add review
+11. List reviews
+12. Employee report
+13. Create account
+Choice: 12
+EmployeeID: EMP000001
+FirstName: John
+LastName: Doe
+DepartmentName: HR
+PositionTitle: HR Manager
+BaseSalary: 50000.00
+Bonus: 5000.00
+AnnualCompensation: 660000.00
+ReviewID: REV000001
+ReviewDate: 2026-11-01
+Comments: Excellent performance.
+Rating: 9
+
+Choice: 1
+
+Employee Management System
+0. Exit
+1. Log in
+Choice: 1
+Username: viewer1
+Password:
+Logged in as viewer1 (viewer).
+
+0. Exit
+1. Log out
+2. List departments
+3. List positions
+Choice: 12
+Invalid choice or administrator access required.
+```
+
+## Key Capabilities & Rules
+
+- **RBAC:** `admin` manages departments, positions, employees, reviews, combined left-joined reports, and accounts; `viewer` reads departments and position descriptions only (salary ranges, employees, reviews, and reports are blocked).
+- **Passwords:** No public signup. First administrator is bootstrapped by a database operator (`--create-admin`). Passwords use hidden terminal input (no echo fallback) and salted PBKDF2-HMAC-SHA256 at 600,000 iterations. Verified legacy SHA-256 hashes upgrade inside the login transaction. Five failed logins close the session.
+- **Validation & Transactions:** `BaseSalary` and `Bonus` are **monthly recurring amounts** (`AnnualCompensation = (BaseSalary + Bonus) * 12`), bounded `0`–`9,999,999,999.99` with up to 2 decimal places. Phone numbers preserve optional `+` and 7–15 digits. Ratings are `0–9`. Reads/writes use SQLAlchemy ORM bound parameters, `NullPool`, disabled `pyodbc` pooling, `SET XACT_ABORT ON`, and SQL Server `UPDLOCK, HOLDLOCK` hints for bootstrap and competing edits.
+- **Database Permissions:** Runtime accounts (`ems_app_runtime`) receive only `SELECT`/`INSERT`/`UPDATE`/`DELETE` on the five app tables plus `SELECT` on `EMS_SchemaVersion` and `EmployeeManagementView`, with explicit `DENY` on `EMS_ChangeJournal` and `EMS_SecurityFeatures`.
+
+## Quickstart
+
+### Requirements
+
+- Python `>=3.14.7,<3.15` (`.python-version` pins `3.14.7`) and [uv](https://docs.astral.sh/uv/)
+- SQL Server 2016 SP1+ or Azure SQL Database
+- [Microsoft ODBC Driver 18 for SQL Server](https://learn.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server)
+
+### Install & Launch
 
 ```powershell
 uv python install 3.14.7
 uv sync --locked
-```
 
-The configured workstation already has `.env.preview` and `.env.production`. On a new workstation, copy `.env.example` to those filenames and supply each Azure database's separate runtime credentials. Keep existing files intact. Real configuration files are ignored by Git; never commit credentials or database backups.
-
-Launch from the repository root:
-
-```powershell
+# Copy .env.example to .env.preview / .env.production and configure runtime credentials
 uv run ems            # Preview (default)
 uv run ems production # Production
 ```
 
-With the virtual environment activated, the commands shorten to `ems` and `ems production`. `ems preview` is also accepted. `--env-file` remains available for a custom operator configuration and cannot be combined with an environment name. Missing configuration files fail closed. The obsolete localhost `.env` has been removed.
+`--env-file <path>` selects a custom operator configuration (cannot be combined with an environment name). Existing process `EMS_CONNECTION_STRING` overrides take precedence without being mutated. Missing files fail closed. Initial connection opening retries Azure serverless resume error `40613` up to three times (5, 10, 15s); application writes are never automatically retried.
 
-Existing process environment variables take precedence without being modified by loading a file; remove a stale `EMS_CONNECTION_STRING` override before switching environments. Both Azure runtime files require encryption and certificate validation. The program refuses system databases such as `master`. `--help` works without connecting. Initial connection attempts retry Azure resume error 40613 at most three times, waiting 5, 10 and 15 seconds; application writes are never replayed automatically.
-
-Runtime dependencies remain SQLAlchemy 2.1.6 and pyodbc 5.3.0. Development checks use Ruff 0.17.3, coverage 7.17.0, pip-audit 2.10.1 and PyYAML 6.0.3; setuptools 84.2.1 builds the package. Exact versions and hashes are recorded in `uv.lock`. Upgrades must be compatible with Python 3.14.7 and pass the same checks.
-
-## New database
-
-The configured Azure databases are initialized already. For a new empty database, follow the [Azure setup guide](development-plans/AZURE_SQL_SETUP_GUIDE.md). Use a separate operator configuration with database-owner permissions for initialization:
+### New Database Setup
 
 ```powershell
 uv run ems --env-file .env.preview.admin --init-db
 uv run ems --env-file .env.preview.admin --create-admin
-uv run ems
+uv run ems --env-file .env.preview.admin --seed-demo   # optional: inserts missing fictional IDs only
 ```
 
-The first administrator command prompts for a new username and a confirmed 12–128-character password. Use an interactive terminal; password entry refuses an unsafe echo fallback. The command refuses to create another bootstrap administrator once one exists. Administrators can create more accounts from the signed-in menu.
-
-To insert optional fictional sample records:
-
-```powershell
-uv run ems --env-file .env.preview.admin --seed-demo
-```
-
-The seed inserts missing IDs only. It does not overwrite existing records, change employee names, or create accounts. Twenty records per business table are supplied. Repeating schema initialization or seeding is safe for the current version. Existing records that conflict with sample relationships cause a rollback instead of being overwritten.
+For full free-tier Azure SQL provisioning, firewall rules, contained users, cost-budget controls, and live workstation environment notes, see:
+- [Azure SQL Setup Guide (production & preview)](development-plans/AZURE_SQL_SETUP_GUIDE.md)
+- [Current Azure Environment Notes](development-plans/AZURE_ENVIRONMENT.md)
 
 ## Existing coursework database
 
-1. Back up the database using your SQL Server administration tool, verify the backup, and stop application sessions.
-2. Run [000_preflight_legacy.sql](src/ems/sql/000_preflight_legacy.sql) against that database. Review the returned records.
-3. Reconcile inconsistencies explicitly. For example, the original sample `EMP000005` belongs to `DEPT000004`, while its position belongs to `DEPT000005`. Decide which assignment is correct before updating anything. The migration never chooses for you.
-4. Point a separate operator file at the existing database and run `uv run ems --env-file .env.migration.admin --migrate`.
-5. Run `uv run ems --env-file .env.migration.admin --create-admin` using an unused username, then configure the intended runtime file before starting the application.
+Back up and verify the database, stop active sessions, run [000_preflight_legacy.sql](src/ems/sql/000_preflight_legacy.sql) (read-only), reconcile any inconsistencies explicitly (e.g., original sample `EMP000005`), then migrate transactionally:
 
-The migration is transactional. Invalid existing records stop it, and schema changes roll back. Employee records, reviews, usernames, and password hashes are preserved. Existing accounts become viewers. Password hashes upgrade after a successful login; historical nine-character passwords remain usable for migration. New passwords must meet the current length rule.
+```powershell
+uv run ems --env-file .env.migration.admin --migrate
+uv run ems --env-file .env.migration.admin --create-admin
+```
 
-Phone numbers become text, and money becomes `DECIMAL(12,2)`. Migration refuses values requiring rounding or exceeding supported limits. Leading zeroes already lost by the original numeric phone field cannot be reconstructed; verify those values against the original contact records. Changes outside the original coursework schema require separate migration review.
+Existing records, reviews, usernames, and password hashes are preserved; legacy accounts become `viewer`. Phones become `VARCHAR(16)` and money becomes `DECIMAL(12,2)`. See [design.md](development-plans/design.md) for schema details.
 
-The preflight file only reads data. There is no active database-drop/reset command. The original destructive reset SQL is preserved inside the historical source ZIP and must not be used for setup.
-
-## Compensation and review rules
-
-`BaseSalary` and `Bonus` are **monthly recurring amounts**. `AnnualCompensation = (BaseSalary + Bonus) * 12`. A one-off bonus must not be entered as a monthly recurring bonus. Position salary ranges describe monthly base pay; an employee's actual pay is not automatically forced into that range. Amounts accept up to two decimal places and must be between zero and 9,999,999,999.99. Ratings use the original 0–9 scale.
-
-Phone numbers preserve an optional leading `+` and 7–15 digits, including leading zeroes. Empty optional phone, email, description, and comment fields become SQL `NULL`.
-
-## Database permissions
-
-Keep the connection configuration accessible only to trusted operators. Bootstrap, initialization, migration, and seeding are operator commands, not options inside a viewer session. Application roles protect service operations; someone with direct database access can bypass application roles. This console application does not isolate users who share the same unrestricted SQL credentials or can modify its source.
-
-Use a separate database-owner account for setup and migration. For ordinary application use, grant only the required `SELECT`, `INSERT`, `UPDATE`, and `DELETE` permissions on the five application tables, `SELECT` on the report view, and `SELECT` on `EMS_SchemaVersion`; omit DDL and server administration permissions. SQL authentication secrets must be protected by the operating system. Five failed login attempts close the console session; this is not a persistent account-lockout system.
-
-## Verification
+## Verification & CI
 
 ```powershell
 uv run python -m unittest discover -s tests -v
@@ -110,34 +278,27 @@ uv run ruff format --check .
 uv run python scripts/validate_repository.py
 ```
 
-Tests run real SQLAlchemy sessions against isolated SQLite fixtures for CRUD, constraint failures, rollback, authorization, password migration, report joins and SQL-injection regressions. SQLite is used only by tests; SQL Server remains the application backend. SQL Server lock hints are also compiled with its dialect. These checks do not establish live SQL Server compatibility.
+Unit tests run against isolated SQLite fixtures (`NullPool` + real SQLAlchemy sessions) with an 85% branch-coverage gate; hosted CI also runs both SQL Server integration contracts against disposable Windows LocalDB. Opt-in cloud acceptance tests and live security checks are documented in:
+- [CI and Testing Guide](development-plans/CI_AND_TESTING.md)
+- [Verification Record](development-plans/verification.md)
+- [Database Security Verification](development-plans/DATABASE_SECURITY_VERIFICATION.md)
+- [Free-Only Security Hardening](development-plans/FREE_SECURITY_HARDENING.md)
+- [Security Policy](SECURITY.md)
 
-The opt-in SQL Server tests require `EMS_TEST_SERVER_CONNECTION` pointing at a **dedicated test server** with database-creation permission. They create unique `ems_test_<uuid>` databases and clean up only those generated databases. They cover fresh initialization, repeated seeding, constraints, CRUD, permissions, legacy migration rollback, and password upgrades. Do not give this test account access to production servers.
-
-Docker is unnecessary. CI uses a disposable instance of SQL Server Express LocalDB already installed on GitHub's Windows runner. The same two integration contracts also have an explicit [Azure test runner](scripts/test_azure_migrations.py) that creates, verifies and deletes its own temporary free databases. Both contracts have passed through that runner. See [the testing guide](development-plans/CI_AND_TESTING.md#run-schema-and-migration-integration-without-local-database-software) before executing this provisioning command.
-
-The [CI and testing guide](development-plans/CI_AND_TESTING.md) describes the Windows/Linux unit matrix, 85% coverage gate, linting, Actionlint, package/configuration validation, disposable SQL Server integration, CodeQL, Gitleaks, dependency audits and Dependabot. These workflows do not receive Azure credentials. The badges above link to current hosted results; recorded verification identifies the tested revision and run links.
-
-The separate opt-in Azure suite exercises preview and production inside outer rollback transactions and verifies complete table fingerprints after every test. Run it only while no other operator is editing those databases. Its repeatable command and safeguards are documented in the testing guide.
-
-[Live database security verification](development-plans/DATABASE_SECURITY_VERIFICATION.md) records the encryption, authentication, permission and isolation checks, together with remaining auditing and threat-protection gaps.
-
-The [free-only hardening guide](development-plans/FREE_SECURITY_HARDENING.md) documents the installed committed-change journal, runtime tampering denials and on-demand security review. Run `uv run --locked python scripts/security_review.py` when online. Paid Defender protection and native SQL auditing remain deferred; the supplemental controls do not establish full readiness for real employee data.
-
-See [the local verification record](development-plans/verification.md) for the checks actually completed and their limits.
+Runtime dependencies: `SQLAlchemy 2.1.10`, `pyodbc 5.5.0`. Development checks: `Ruff 0.17.8`, `coverage 7.18.0`, `pip-audit 2.10.1`, `PyYAML 6.0.5`, `setuptools 84.2.1` (exact hashes in `uv.lock`).
 
 ## Layout
 
 ```text
-src/ems/                       Console, ORM models, validation, authentication and services
-src/ems/sql/                   Preflight, schema, migration, sample data and change journal
-tests/                         Console/ORM tests and opt-in SQL Server integration tests
-development-plans/            Design notes, verification and Azure setup guide
-development-plans/legacy/     Preserved coursework artifacts and original file hashes
+src/ems/                    Console CLI, ORM models, validation, auth, and RBAC service
+src/ems/sql/                Preflight, schema, legacy migration, seed, and change journal
+scripts/                    Repository/package validation, secret scanning, and Azure operator tools
+tests/                      Unit, ORM, console, security review, and opt-in SQL Server/Azure tests
+.github/workflows/          CI, Security, Dependency Security, Secret Scanning, CodeQL, Code Scanning, Security Review
+development-plans/          Design notes, Azure SQL guides, verification, and security records
+development-plans/legacy/   Preserved coursework artifacts and SHA-256 digests
 ```
-
-Password parameters follow [OWASP's password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). Composite relationship constraints follow [Microsoft's SQL Server constraint documentation](https://learn.microsoft.com/en-us/sql/relational-databases/tables/primary-and-foreign-key-constraints).
 
 ## License
 
-I release this project under the [Apache License 2.0](LICENSE). [NOTICE](NOTICE) preserves my author and original repository attribution. See [licensing and attribution](development-plans/LICENSING.md) for redistribution details and the boundaries covering preserved coursework, dependencies and private data.
+Released under the [Apache License 2.0](LICENSE) with attribution in [NOTICE](NOTICE). See [licensing and attribution](development-plans/LICENSING.md) for details.

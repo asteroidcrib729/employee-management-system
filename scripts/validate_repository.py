@@ -28,8 +28,9 @@ class UniqueLoader(yaml.BaseLoader):
 def main():
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text())
     python = (ROOT / ".python-version").read_text().strip()
-    assert metadata["project"]["requires-python"] == "==" + python
-    assert python == "3.14.7"
+    assert metadata["project"]["requires-python"] == ">=3.14.7,<3.15"
+    assert re.fullmatch(r"3\.14\.\d+", python), "Python pin must stay on 3.14.x"
+    assert (ROOT / "SECURITY.md").is_file(), "SECURITY.md policy is required"
     assert not (ROOT / ".env").exists(), "Obsolete localhost .env must not return"
     files = (
         subprocess.check_output(
@@ -99,7 +100,7 @@ def main():
                 f"Legacy artifact changed: {name}"
             )
     print(
-        "Repository validation passed: Python pin, source syntax, YAML, action pins, private-file boundaries, links and ten original hashes"
+        "Repository validation passed: Python 3.14 constraint, SECURITY.md, source syntax, YAML, action pins, private-file boundaries, links and ten original hashes"
     )
 
 
